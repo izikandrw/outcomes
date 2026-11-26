@@ -49,18 +49,30 @@ const LINE_CLEARANCE = 8;
 // How far a cross-link's vertical run keeps from the sides of nodes it passes.
 const CHANNEL_CLEARANCE = 4;
 // Each target hangs just under the node it measures, as a chip of its own. The
-// chips are narrower than the node so the connector down to the node's children
-// can run behind them, and they start clear of the pills on the node's bottom
-// edge. A row of nodes with targets grows by its tallest stack, so the
-// connectors below still bend in open space.
-const TARGET_W = NODE_W - 24;
-const TARGET_H = 22;
+// chips are a little narrower than the node so the connector down to the
+// node's children can run behind them, and they start clear of the pills on
+// the node's bottom edge. A chip wraps its text over as many lines as it needs,
+// up to a few, so the full target reads without hovering. A row of nodes with
+// targets grows by its tallest stack, so the connectors below still bend in
+// open space.
+const TARGET_W = NODE_W - 8;
+const TARGET_LINE_H = 13;
+const TARGET_PAD_Y = 4.5;
 const TARGET_GAP = 4;
 const TARGET_TOP = BADGE_REACH + 5;
-const TARGET_CHARS = 20;
+const TARGET_CHARS = 22;
+const TARGET_MAX_LINES = 3;
 
-export function targetStackHeight(count) {
-  return count === 0 ? 0 : TARGET_TOP + count * TARGET_H + (count - 1) * TARGET_GAP;
+function targetLines(target) {
+  return wrapLabel(targetSummary(target, TARGET_CHARS * TARGET_MAX_LINES), TARGET_CHARS, TARGET_MAX_LINES);
+}
+
+const chipHeight = (lines) => TARGET_PAD_Y * 2 + lines.length * TARGET_LINE_H;
+
+export function targetStackHeight(owned) {
+  if (owned.length === 0) return 0;
+  const chips = owned.reduce((sum, target) => sum + chipHeight(targetLines(target)), 0);
+  return TARGET_TOP + chips + (owned.length - 1) * TARGET_GAP;
 }
 export const LINE_H = 15;
 // A revealed name's lines level with the insight pill start past its right
@@ -1022,16 +1034,23 @@ function nodeLabel(name, reserved = 0) {
 function TargetChips({ owned, x, y, drop = 0, selectedKey, onViewTarget }) {
   if (owned.length === 0) return null;
   const top = y + NODE_H + drop + TARGET_TOP;
-  const chipY = (index) => top + index * (TARGET_H + TARGET_GAP);
+  const chips = [];
+  let chipTop = top;
+  for (const target of owned) {
+    const lines = targetLines(target);
+    const height = chipHeight(lines);
+    chips.push({ target, lines, top: chipTop, height });
+    chipTop += height + TARGET_GAP;
+  }
+  const last = chips[chips.length - 1];
   return (
     <g className="tree-targets">
-      <path className="tree-target-stub" d={`M${x} ${y + NODE_H} V${chipY(owned.length - 1) + TARGET_H / 2}`} />
+      <path className="tree-target-stub" d={`M${x} ${y + NODE_H} V${last.top + last.height / 2}`} />
       {drop > 0 && (
         <rect x={x - TARGET_W / 2} y={y + NODE_H} width={TARGET_W} height={drop + TARGET_TOP} fill="transparent" />
       )}
-      {owned.map((target, index) => {
+      {chips.map(({ target, lines, top: chipY, height }) => {
         const open = () => onViewTarget(target);
-        const [label] = wrapLabel(targetSummary(target, TARGET_CHARS), TARGET_CHARS, 1);
         return (
           <g
             key={target.id}
@@ -1054,9 +1073,13 @@ function TargetChips({ owned, x, y, drop = 0, selectedKey, onViewTarget }) {
             }}
           >
             <title>{`${targetSummary(target)}\nClick to see its measurements.`}</title>
-            <rect x={x - TARGET_W / 2} y={chipY(index)} width={TARGET_W} height={TARGET_H} rx="6" />
-            <text x={x} y={chipY(index) + TARGET_H / 2} textAnchor="middle" dominantBaseline="central">
-              {label}
+            <rect x={x - TARGET_W / 2} y={chipY} width={TARGET_W} height={height} rx="6" />
+            <text textAnchor="middle" dominantBaseline="central">
+              {lines.map((line, index) => (
+                <tspan key={index} x={x} y={chipY + TARGET_PAD_Y + (index + 0.5) * TARGET_LINE_H}>
+                  {line}
+                </tspan>
+              ))}
             </text>
           </g>
         );
@@ -1169,7 +1192,7 @@ function NodeText({ x, y, lines, lift = 0 }) {
 const ORDER_PASSES = 4;
 
 function layout(outcomes, projects, impacts, targets = []) {
-  const stackOf = (kind, entity) => targetStackHeight(targetsFor(targets, entity, kind).length);
+  const stackOf = (kind, entity) => targetStackHeight(targetsFor(targets, entity, kind));
   const pass = (outcomeDepth, weights, rows = rowsFor()) =>
     layoutPass(outcomes, projects, impacts, outcomeDepth, weights, rows, stackOf);
   const first = pass(new Map(), new Map());
