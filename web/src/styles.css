@@ -2024,6 +2024,19 @@ button.tag.insight-badge.suggested {
   letter-spacing: 0.04em;
 }
 
+/* A sad (negative) insight tints its whole row light red, so the problems
+   stand out when scanning the list. The first cell gets a little room on the
+   left in every row, so the tint doesn't butt against the Verified pill and
+   the columns still line up. */
+.insight-table th:first-child,
+.insight-table td:first-child {
+  padding-left: 0.5rem;
+}
+
+.insight-table tr.negative td {
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+
 .insight-table td:nth-child(3) {
   white-space: normal;
 }

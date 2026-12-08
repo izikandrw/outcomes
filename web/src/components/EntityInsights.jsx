@@ -174,7 +174,7 @@ export default function EntityInsights({
             </thead>
             <tbody>
               {insights.map((insight) => (
-                <tr key={insight.id}>
+                <tr key={insight.id} className={insight.sentiment === 'negative' ? 'negative' : undefined}>
                   <td>
                     <VerifiedSelect
                       status={insight.status}
