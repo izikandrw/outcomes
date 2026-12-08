@@ -2023,8 +2023,10 @@ button.tag.insight-badge.suggested {
   padding-left: 0.5rem;
 }
 
+/* --row-tint is shared with a quote's grown box, so the box matches its row. */
 .insight-table tr.negative td {
-  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  --row-tint: color-mix(in srgb, var(--danger) 8%, transparent);
+  background: var(--row-tint);
 }
 
 .insight-table td:nth-child(3) {
@@ -2119,8 +2121,11 @@ button.tag.insight-badge.suggested {
   overflow: hidden;
 }
 
-/* The whole quote over the cell: opaque, so the rows below don't show through,
-   and it ignores the pointer like a long name's overlay. */
+/* Hovering a truncated quote grows the quote's own box down to the whole quote,
+   like a truncated card on the map: the same tint, border and row color and no
+   shadow, so it reads as the box getting taller, not a tooltip. It is opaque so
+   the rows below don't show through, and it takes the pointer, so moving onto
+   the grown part keeps it open. */
 .insight-table .excerpt.clamp-full {
   position: absolute;
   top: 0;
@@ -2128,9 +2133,10 @@ button.tag.insight-badge.suggested {
   right: 0;
   z-index: 5;
   overflow: hidden;
-  background: linear-gradient(color-mix(in srgb, var(--accent) 6%, transparent), color-mix(in srgb, var(--accent) 6%, transparent)), var(--surface, #fff);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
-  pointer-events: none;
+  background:
+    linear-gradient(color-mix(in srgb, var(--accent) 6%, transparent), color-mix(in srgb, var(--accent) 6%, transparent)),
+    linear-gradient(var(--row-tint, transparent), var(--row-tint, transparent)),
+    var(--surface, #fff);
 }
 
 /* Hovering a truncated name lays the whole of it over the cell. It ignores the

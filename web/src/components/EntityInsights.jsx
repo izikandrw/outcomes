@@ -423,7 +423,8 @@ function keepInScroller(overlay) {
 }
 
 // The quote under an insight's name: three lines, then truncated. Hovering a
-// truncated quote lays the whole of it over the cell, like a long name.
+// truncated quote grows its box down to the whole quote, like a truncated card
+// on the map, and it stays grown while the pointer is anywhere on it.
 function QuoteCell({ text }) {
   const [revealed, setRevealed] = useState(false);
   return (
