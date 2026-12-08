@@ -38,6 +38,7 @@ import { IssuesIcon, PlusIcon } from './components/icons.jsx';
 import { formatQuantity, insightsForOutcome, insightsForProject, isEvidence, targetLabel, targetsFor } from './lib/links.js';
 import { buildSearch, emptyPageView, itemOfModal, readUrl, shareSearchOfModal } from './lib/urlState.js';
 import { flaggedBy, ruleById, validateTree } from './lib/validation.js';
+import { mergeFresh } from './lib/mergeFresh.js';
 
 const STORED_PAGE = 'outcomes.page';
 const STORED_TEAM = 'outcomes.team';
@@ -94,6 +95,9 @@ export default function App({ user, account, onAccountChange, onSignOut }) {
   const [loading, setLoading] = useState(true);
   // Once the header scrolls out of view a compact copy of the nav pins to the top.
   const headerRef = useRef(null);
+  // Insights deleted on this page, so a background refresh fetched before the
+  // delete landed doesn't bring one back.
+  const deletedInsightIds = useRef(new Set());
   const [headerHidden, setHeaderHidden] = useState(false);
   // The id of the delivery rule a header issue count was clicked for. The list
   // of the kind of thing it applies to shows only what breaks it, until the
@@ -165,6 +169,32 @@ export default function App({ user, account, onAccountChange, onSignOut }) {
   useEffect(() => {
     loadAccountData(accountId);
   }, [accountId, loadAccountData]);
+
+  // The insight collector adds suggestions while the page sits open, so fetch
+  // insights again on coming back to the tab and every minute while it's in
+  // view; otherwise a new suggestion can't be found until a reload. Merged in,
+  // not swapped, so an edit still saving isn't undone (see mergeFresh).
+  useEffect(() => {
+    if (!accountId) return undefined;
+    let cancelled = false;
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const fresh = await api.listInsights(accountId);
+        const kept = fresh.filter((item) => !deletedInsightIds.current.has(String(item.id)));
+        if (!cancelled) setInsights((current) => mergeFresh(current, kept));
+      } catch {
+        // A failed background refresh is retried on the next tick.
+      }
+    };
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [accountId]);
 
   const currentTeam = teams.find((team) => String(team.id) === String(teamId)) ?? null;
 
@@ -759,6 +789,7 @@ export default function App({ user, account, onAccountChange, onSignOut }) {
     if (!(await askConfirm('Delete insight?', `“${insight.name}” will be permanently deleted.`))) return;
     try {
       await api.deleteInsight(accountId, insight.id);
+      deletedInsightIds.current.add(String(insight.id));
       setInsights((current) => current.filter((item) => item.id !== insight.id));
       setError(null);
     } catch (err) {
