@@ -2025,7 +2025,7 @@ button.tag.insight-badge.suggested {
 
 /* --row-tint is shared with a quote's grown box, so the box matches its row. */
 .insight-table tr.negative td {
-  --row-tint: color-mix(in srgb, var(--danger) 8%, transparent);
+  --row-tint: color-mix(in srgb, var(--danger) 16%, transparent);
   background: var(--row-tint);
 }
 
