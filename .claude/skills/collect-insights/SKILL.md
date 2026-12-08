@@ -17,6 +17,8 @@ A CSV export or text files on disk (call transcripts, interview notes) are colle
    Add `--dry-run` first if the user wants to see what it would suggest. More than ~30 documents: run `--limit 20` first and ask before the rest; re-running skips what's already collected.
 3. Relay its report, and send them to the Review page and Review → Runs.
 
+G2 reviews: use the `collect-g2-reviews` skill, which reads them into a CSV through Chrome and then runs this pipeline.
+
 Use the steps below only for sources it has no connector for, such as Jira through an Atlassian MCP server. Its rules and these say the same things.
 
 ## Tools
