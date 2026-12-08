@@ -875,16 +875,6 @@ body.modal-open {
   stroke-width: 2;
 }
 
-/* The quote under an insight's name: three lines, then the rest on hover. */
-.insight-table .excerpt.clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-  margin-top: 0.4rem;
-  white-space: normal;
-}
 
 /* Hovering a truncated name lays the whole of it over the node. It is part of
    the node, so the pointer stays on the node across all of it and a click on it
@@ -2111,15 +2101,36 @@ button.tag.insight-badge.suggested {
   cursor: text;
 }
 
-/* The quote under an insight's name: three lines, then the rest on hover. */
-.insight-table .excerpt.clamp {
+/* The quote under an insight's name: three lines, then the rest on hover. The
+   clamp sits inside the quote's padding so no sliver of a fourth line shows. */
+.insight-table .excerpt-wrap {
+  margin-top: 0.4rem;
+}
+
+.insight-table .excerpt {
+  white-space: normal;
+}
+
+.insight-table .excerpt .clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
   overflow: hidden;
-  margin-top: 0.4rem;
-  white-space: normal;
+}
+
+/* The whole quote over the cell: opaque, so the rows below don't show through,
+   and it ignores the pointer like a long name's overlay. */
+.insight-table .excerpt.clamp-full {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: linear-gradient(color-mix(in srgb, var(--accent) 6%, transparent), color-mix(in srgb, var(--accent) 6%, transparent)), var(--surface, #fff);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
 }
 
 /* Hovering a truncated name lays the whole of it over the cell. It ignores the

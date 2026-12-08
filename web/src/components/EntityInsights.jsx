@@ -207,11 +207,7 @@ export default function EntityInsights({
                       multiline
                       onCommit={(name) => save(insight, { name })}
                     />
-                    {insight.source_excerpt && (
-                      <blockquote className="excerpt clamp" title={insight.source_excerpt}>
-                        “{insight.source_excerpt}”
-                      </blockquote>
-                    )}
+                    {insight.source_excerpt && <QuoteCell text={insight.source_excerpt} />}
                   </td>
                   <td>
                     <select
@@ -424,6 +420,29 @@ function keepInScroller(overlay) {
   if (box.height > floor - ceiling) overlay.style.maxHeight = `${Math.max(floor - ceiling, 0)}px`;
   const lift = Math.min(box.bottom - floor, box.top - ceiling);
   if (lift > 0) overlay.style.top = `${-Math.ceil(lift)}px`;
+}
+
+// The quote under an insight's name: three lines, then truncated. Hovering a
+// truncated quote lays the whole of it over the cell, like a long name.
+function QuoteCell({ text }) {
+  const [revealed, setRevealed] = useState(false);
+  return (
+    <div className="clamp-wrap excerpt-wrap" onMouseLeave={() => setRevealed(false)}>
+      <blockquote className="excerpt">
+        <div
+          className="clamp"
+          onMouseEnter={(event) => setRevealed(event.currentTarget.scrollHeight > event.currentTarget.clientHeight)}
+        >
+          “{text}”
+        </div>
+      </blockquote>
+      {revealed && (
+        <blockquote ref={keepInScroller} className="excerpt clamp-full" aria-hidden="true">
+          “{text}”
+        </blockquote>
+      )}
+    </div>
+  );
 }
 
 // Text/number input that saves on blur or Enter, and only when the value
