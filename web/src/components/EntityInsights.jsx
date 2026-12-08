@@ -65,6 +65,7 @@ export default function EntityInsights({
   outcomes,
   projects,
   initialFilter = 'verified',
+  initialSort = null,
   startAdding = false,
   onCreate,
   onUpdate,
@@ -75,7 +76,7 @@ export default function EntityInsights({
 }) {
   const [error, setError] = useState(null);
   const [readingId, setReadingId] = useState(null);
-  const [sort, setSort] = useState(null);
+  const [sort, setSort] = useState(initialSort);
   const [filter, setFilter] = useState(initialFilter);
   const [adding, setAdding] = useState(startAdding);
   const shown = all.filter(FILTERS.find((entry) => entry.id === filter).matches);

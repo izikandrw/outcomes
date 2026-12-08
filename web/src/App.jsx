@@ -218,8 +218,9 @@ export default function App({ user, account, onAccountChange, onSignOut }) {
   const showIssue = (rule, entity) => setModal({ kind: 'issue', rule, entity });
   // entity is the outcome or project whose insights to list; kind says which.
   // filter is which badge was clicked: 'verified' or 'suggested'.
-  const showInsights = (entity, kind, filter = 'verified') =>
-    setModal({ kind: 'entity-insights', entity, entityKind: kind, filter });
+  // The map's Negative filter opens the list with its negative insights first.
+  const showInsights = (entity, kind, filter = 'verified', { negativeFirst = false } = {}) =>
+    setModal({ kind: 'entity-insights', entity, entityKind: kind, filter, negativeFirst });
   const openEditProject = (project) => setModal({ kind: 'project', project, parent: null });
   const openCreateProject = () => setModal({ kind: 'project', project: null, parent: null });
   const moveInBreadcrumb = (child, parent) =>
@@ -1330,12 +1331,13 @@ export default function App({ user, account, onAccountChange, onSignOut }) {
             <Members accountId={accountId} currentUserId={user.id} />
           ) : modal.kind === 'entity-insights' ? (
             <EntityInsights
-              key={`${modal.entityKind}-${modal.entity.id}-${modal.filter}`}
+              key={`${modal.entityKind}-${modal.entity.id}-${modal.filter}-${modal.negativeFirst}`}
               entity={modal.entity}
               entityKind={modal.entityKind}
               outcomes={outcomes}
               projects={projects}
               initialFilter={modal.filter}
+              initialSort={modal.negativeFirst ? { column: 'sentiment', descending: false } : null}
               startAdding={modal.adding}
               insights={
                 // A suggested one from the map: the insights awaiting review that proposed it.

@@ -97,6 +97,19 @@ function readShowSuggested() {
   }
 }
 
+// Whether the insight pills count only negative (😞) insights; off until turned on.
+const NEGATIVE_ONLY_KEY = 'outcomes.mapNegativeOnly';
+
+function readNegativeOnly() {
+  try {
+    return localStorage.getItem(NEGATIVE_ONLY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+const isNegative = (insight) => insight.sentiment === 'negative';
+
 const isSuggestedId = (id) => String(id).startsWith('suggested:');
 const HOVER_GRACE_MS = 200;
 
@@ -150,6 +163,26 @@ export default function OutcomeTree({
       // Storage can be off; the toggle still works for this visit.
     }
   }
+  // With Negative on, every pill (verified, suggested, dollars) counts only
+  // the insights whose sentiment is negative. Issue checks still see them all.
+  const [negativeOnly, setNegativeOnly] = useState(readNegativeOnly);
+  function toggleNegativeOnly(next) {
+    setNegativeOnly(next);
+    try {
+      localStorage.setItem(NEGATIVE_ONLY_KEY, next ? '1' : '0');
+    } catch {
+      // Storage can be off; the toggle still works for this visit.
+    }
+  }
+  const countedInsights = useMemo(
+    () => (negativeOnly ? insights.filter(isNegative) : insights),
+    [negativeOnly, insights]
+  );
+  const countedSuggestions = useMemo(
+    () => (negativeOnly ? suggestions.filter(isNegative) : suggestions),
+    [negativeOnly, suggestions]
+  );
+  const showInsights = (entity, kind, filter) => onShowInsights(entity, kind, filter, { negativeFirst: negativeOnly });
   const coverageData = { impacts: allImpacts, outcomes, projects, targets };
   const { nodes, edges, width, height: treeHeight } = useMemo(
     () => layout(mapOutcomes, mapProjects, impacts, targets),
@@ -160,16 +193,21 @@ export default function OutcomeTree({
     node.type === 'impact' || node.data.suggested
       ? null
       : totalDollarImpact(
-          node.type === 'project' ? insightsForProject(insights, node.data) : insightsForOutcome(insights, node.data)
+          node.type === 'project'
+            ? insightsForProject(countedInsights, node.data)
+            : insightsForOutcome(countedInsights, node.data)
         );
   // A suggested node's suggestions are the insights that proposed it.
   const suggestedOf = (node) =>
     node.type === 'impact'
       ? 0
       : node.data.suggested
-        ? node.data.insight_ids.length
-        : (node.type === 'project' ? insightsForProject(suggestions, node.data) : insightsForOutcome(suggestions, node.data))
-          .length;
+        ? node.data.insight_ids.filter((id) => countedSuggestions.some((insight) => String(insight.id) === String(id)))
+            .length
+        : (node.type === 'project'
+            ? insightsForProject(countedSuggestions, node.data)
+            : insightsForOutcome(countedSuggestions, node.data)
+          ).length;
   const height = Math.max(
     treeHeight,
     ...nodes.map(
@@ -339,6 +377,21 @@ export default function OutcomeTree({
             {proposedCount > 0 && <span className="tree-toggle-count">{proposedCount}</span>}
           </button>
         </div>
+        <div className="view-toggle" role="group" aria-label="Insight sentiment">
+          <button
+            type="button"
+            aria-pressed={negativeOnly}
+            onClick={() => toggleNegativeOnly(!negativeOnly)}
+            title={
+              negativeOnly
+                ? 'Count every insight on the map again, whatever its sentiment.'
+                : 'Count only negative (😞) insights on the map: each node shows how many sad-face insights back it.'
+            }
+          >
+            <span aria-hidden="true">😞</span>
+            Negative
+          </button>
+        </div>
         <ZoomControls zoom={zoom} {...zoomActions} />
       </div>
       <div className="tree-scroll" ref={scrollRef}>
@@ -487,11 +540,12 @@ export default function OutcomeTree({
                 teamEntries={teamsOnProject(projects, node.data)}
                 onOpenTeam={onOpenTeam}
                 onShowIssue={onShowIssue}
-                insightCount={insightsForProject(insights, node.data).length}
+                insightCount={insightsForProject(countedInsights, node.data).length}
                 suggestedCount={suggestedOf(node)}
                 insightDollars={dollarsOf(node)}
                 issues={issuesOf(node)}
-                onShowInsights={onShowInsights}
+                negativeOnly={negativeOnly}
+                onShowInsights={showInsights}
                 onEdit={node.data.suggested ? onOpenSuggested : onEditProject}
                 coverageData={coverageData}
                 onViewTarget={onViewTarget}
@@ -507,11 +561,12 @@ export default function OutcomeTree({
                 teamEntries={teamsOnOutcome(outcomes, projects, node.data)}
                 onOpenTeam={onOpenTeam}
                 onShowIssue={onShowIssue}
-                insightCount={insightsForOutcome(insights, node.data).length}
+                insightCount={insightsForOutcome(countedInsights, node.data).length}
                 suggestedCount={suggestedOf(node)}
                 insightDollars={dollarsOf(node)}
                 issues={issuesOf(node)}
-                onShowInsights={onShowInsights}
+                negativeOnly={negativeOnly}
+                onShowInsights={showInsights}
                 onEdit={node.data.suggested ? onOpenSuggested : onEdit}
                 onViewTarget={onViewTarget}
                 onOpenMenu={openMenu}
@@ -649,6 +704,7 @@ function OutcomeNode({
   insightCount,
   suggestedCount,
   insightDollars,
+  negativeOnly,
   issues,
   onShowInsights,
   onEdit,
@@ -699,6 +755,7 @@ function OutcomeNode({
         count={insightCount}
         suggested={suggestedCount}
         dollars={insightDollars}
+        negativeOnly={negativeOnly}
         label={outcome.name}
         onOpen={(filter) => onShowInsights(outcome, 'outcome', filter)}
       />
@@ -846,7 +903,8 @@ function pillReach(dollars, suggested) {
   return dollars == null ? reach : reach + 18 + formatDollars(dollars).length * 7;
 }
 
-function InsightPill({ x, y, count, suggested, dollars, label, onOpen }) {
+function InsightPill({ x, y, count, suggested, dollars, negativeOnly, label, onOpen }) {
+  const kind = negativeOnly ? ' negative' : '';
   const cx = x - NODE_W / 2 + 18;
   const cy = y + NODE_H;
   const dollarsX = cx + 22 + (suggested > 0 ? SUGGESTED_SPAN : 0);
@@ -854,12 +912,13 @@ function InsightPill({ x, y, count, suggested, dollars, label, onOpen }) {
     <>
       <PillButton
         className={['node-insights', count === 0 && 'empty'].filter(Boolean).join(' ')}
-        label={`${count} verified insight${count === 1 ? '' : 's'} for ${label}`}
+        label={`${count} verified${kind} insight${count === 1 ? '' : 's'} for ${label}`}
         onOpen={() => onOpen('verified')}
       >
         <rect x={cx - 16} y={cy - 9} width="32" height="18" rx="9" />
         <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central">
-          💡{count}
+          {negativeOnly ? '😞' : '💡'}
+          {count}
         </text>
         {dollars != null && (
           <>
@@ -873,7 +932,7 @@ function InsightPill({ x, y, count, suggested, dollars, label, onOpen }) {
       {suggested > 0 && (
         <PillButton
           className="node-insights suggested"
-          label={`${suggested} suggested insight${suggested === 1 ? '' : 's'} for ${label}`}
+          label={`${suggested} suggested${kind} insight${suggested === 1 ? '' : 's'} for ${label}`}
           onOpen={() => onOpen('suggested')}
         >
           <rect x={cx + 22} y={cy - 9} width="32" height="18" rx="9" />
@@ -925,6 +984,7 @@ function ProjectNode({
   insightCount,
   suggestedCount,
   insightDollars,
+  negativeOnly,
   issues,
   onShowInsights,
   onEdit,
@@ -981,6 +1041,7 @@ function ProjectNode({
         count={insightCount}
         suggested={suggestedCount}
         dollars={insightDollars}
+        negativeOnly={negativeOnly}
         label={project.name}
         onOpen={(filter) => onShowInsights(project, 'project', filter)}
       />
